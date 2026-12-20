@@ -7,11 +7,15 @@
 <p align="center">
   <b>Free your Meta glasses from Meta's defaults.</b><br>
   Meta only lets the temple tap talk to Meta AI. GlassTap takes the tap back:
-  single, double and triple tap each open what <i>you</i> choose — your AI app
-  (Gemini quick question, Gemini Live, or any other assistant), your music app
-  (Spotify, YouTube Music, Amazon Music… with playback resuming on open),
+  tap for <b>Gemini</b> (quick question or Gemini Live), tap for your music
+  (<b>YouTube Music</b>, <b>Spotify</b>, Amazon Music… playback resumes on open),
+  or assign single, double and triple tap to any AI app, any music app,
   or any installed app at all.<br>
   A tiny, free, unofficial Android app. The phone can stay in your pocket.
+</p>
+
+<p align="center">
+  <a href="https://github.com/xjesusnet/glasstap/releases/latest/download/GlassTap.apk"><img src="https://img.shields.io/badge/Download-latest%20APK-6750A4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
 </p>
 
 <p align="center">
@@ -105,7 +109,7 @@ The app has **no internet permission and no microphone permission**. It never he
 
 ## Get started
 
-1. **Get the app file.** Every push is built by GitHub Actions: open this repository's **Actions** tab, pick the latest successful *Build APK* run and download the `GlassTap-debug` artifact, or build it yourself (see below). Open the APK on your phone.
+1. **Get the app file.** Download the [latest APK](https://github.com/xjesusnet/glasstap/releases/latest/download/GlassTap.apk) and open it on your phone. (Every push is also built by GitHub Actions as the `GlassTap-debug` artifact, and you can build it yourself, see below.)
    - Android will ask you to allow installs from your browser or file manager, and **Google Play Protect** may warn that the app isn't from the Play Store. Both are normal for apps installed outside the store.
 2. **Open GlassTap** and go through the four setup items:
    - **Open Gemini from any screen** (Android calls it *Display over other apps*): lets the app open Gemini while you're in another app or on the lock screen. If the switch is greyed out as a "restricted setting", open **Settings → Apps → GlassTap**, tap **⋮** at the top right, choose **Allow restricted settings**, and try again.

@@ -5,9 +5,13 @@
 <h1 align="center">GlassTap</h1>
 
 <p align="center">
-  <b>Tap your Meta glasses. Talk to Gemini.</b><br>
-  A tiny, free, unofficial Android app that turns the taps on your Meta glasses into buttons you choose: a quick Gemini question, Gemini Live, or any app.<br>
-  The phone can stay in your pocket.
+  <b>Free your Meta glasses from Meta's defaults.</b><br>
+  Meta only lets the temple tap talk to Meta AI. GlassTap takes the tap back:
+  single, double and triple tap each open what <i>you</i> choose — your AI app
+  (Gemini quick question, Gemini Live, or any other assistant), your music app
+  (Spotify, YouTube Music, Amazon Music… with playback resuming on open),
+  or any installed app at all.<br>
+  A tiny, free, unofficial Android app. The phone can stay in your pocket.
 </p>
 
 <p align="center">
@@ -26,7 +30,13 @@
 Based on [hyperchat99999/glasstap](https://github.com/hyperchat99999/glasstap)
 and the double-tap fix from
 [tilarso/glasstap](https://github.com/tilarso/glasstap/tree/fix/end-live-on-double-tap).
-It makes every glasses tap configurable, on any Android 13+ phone:
+The point of this fork: **your glasses, your apps.** Meta's own options for
+the temple are basically Meta AI or a short custom instruction to Meta AI.
+Here every tap is yours to assign — a different AI, your music, whatever
+you actually use — on any Android 13+ phone. And because it works by
+listening for standard Bluetooth media-button taps, it may well work with
+other smart glasses or Bluetooth headphones that send the same
+play / next / previous commands, although that is not fully tested yet.
 
 - **Single, double and triple tap** can each start a quick Gemini question,
   Gemini Live, any installed app (searchable picker), or nothing.

@@ -51,8 +51,10 @@ public class AssistActivity extends Activity {
         setShowWhenLocked(true);
         setTurnScreenOn(true);
         h.postDelayed(() -> finishWith("still open after 5 minutes"), MAX_MS);
-        live = "live".equals(getSharedPreferences(TapService.PREFS, MODE_PRIVATE)
-                .getString("act", TapService.DEFAULT_ACT));
+        String actExtra = getIntent() == null ? null : getIntent().getStringExtra("act");
+        live = actExtra != null ? "live".equals(actExtra)
+                : "live".equals(getSharedPreferences(TapService.PREFS, MODE_PRIVATE)
+                        .getString("actSingle", "assist"));
         KeyguardManager km = getSystemService(KeyguardManager.class);
         if (live && km != null && km.isKeyguardLocked()) {
             // Google only runs Live on an unlocked phone (it waits behind the lock screen otherwise).
@@ -200,6 +202,24 @@ public class AssistActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         seenAt = SystemClock.elapsedRealtime();
+        // This activity is reused between taps: a single tap (quick question)
+        // followed by a double tap (Live) arrives here, not in onCreate, so
+        // the requested action must be re-read from the new intent.
+        setIntent(intent);
+        String actExtra = intent.getStringExtra("act");
+        if ("live".equals(actExtra) && !live) {
+            live = true;
+            h.removeCallbacksAndMessages(null);
+            asked = false;
+            covered = false;
+            Events.add("Double-tap while the assistant screen was open; starting Gemini Live");
+            if (!startLive()) fallBack("Live unavailable on double-tap");
+            h.postDelayed(() -> finishWith("still open after 5 minutes"), MAX_MS);
+            return;
+        }
+        if ("assist".equals(actExtra) && live && widget == null && !asked) {
+            live = false;
+        }
         if (live) {
             if (unlockBy > 0 && SystemClock.elapsedRealtime() > unlockBy) {
                 finishWith("unlock timed out (phone slept); tap again"); // the 30 s timer doesn't run in deep sleep

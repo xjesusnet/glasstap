@@ -33,6 +33,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -104,11 +105,11 @@ public class MainActivity extends Activity {
     private LinearLayout tip;
     private TextView tipTitle, tipText, tipButton, tipLater;
     private ImageView tipClose;
-    private ImageView gest1Icon, gest2Icon;
-    private TextView gest1Title, gest1Text, gest2Title, gest2Text, lockLine, mediaLine;
+    private ImageView gest1Icon, gest2Icon, gest3Icon;
+    private TextView gest1Title, gest1Text, gest2Title, gest2Text, gest3Title, gest3Text, lockLine, mediaLine;
 
     // settings
-    private Row actRow, afterRow, graceRow, extendRow, pinRow, worksRow, batteryRow, lastTapRow, modeRow;
+    private Row actRow, actDoubleRow, actTripleRow, sndRow, sndDoubleRow, sndTripleRow, afterRow, graceRow, extendRow, pinRow, worksRow, batteryRow, lastTapRow, modeRow;
     private View lockSection;
     private LinearLayout devCard;
     private Switch launchSwitch;
@@ -124,7 +125,9 @@ public class MainActivity extends Activity {
         if (!prefs.getBoolean("setupDone", false) && prefs.contains("on")) {
             prefs.edit().putBoolean("setupDone", true).apply();
         }
-        if (!prefs.contains("act")) prefs.edit().putString("act", "live").apply(); // Live is the recommended choice
+        // Single tap = quick question, double tap = Live, unless changed in Settings.
+        if (!prefs.contains("actSingle")) prefs.edit().putString("actSingle", "assist").apply();
+        if (!prefs.contains("actDouble")) prefs.edit().putString("actDouble", "live").apply();
         buildUi();
         screen = prefs.getBoolean("setupDone", false) ? HOME : SETUP;
         if (saved != null) {
@@ -265,7 +268,29 @@ public class MainActivity extends Activity {
     // ---- state ----------------------------------------------------------------------------------
 
     private boolean isLive() {
-        return "live".equals(prefs.getString("act", TapService.DEFAULT_ACT));
+        return "live".equals(prefs.getString("actSingle", "assist"))
+                || "live".equals(prefs.getString("actDouble", "live"));
+    }
+
+    private String actDesc(String key, String def, String sndKey, String wordKey) {
+        String a = prefs.getString(key, def);
+        String base;
+        if ("live".equals(a)) base = "Start Gemini Live. Just speak naturally; say \u201cexit\u201d to leave.";
+        else if ("app".equals(a)) base = actLabel(key, def) + ". Music apps resume playing.";
+        else if ("none".equals(a)) base = "Does nothing. Set it up in Settings.";
+        else base = "Ask Gemini one quick question.";
+        String snd = soundLabel(sndKey, wordKey);
+        return "No sound".equals(snd) ? base : base + " Sound: " + snd + ".";
+    }
+
+    private String actLabel(String key, String def) {
+        String a = prefs.getString(key, def);
+        if ("app".equals(a)) {
+            String appKey = key.replace("act", "app");
+            String pkg = prefs.getString(appKey, "");
+            return pkg == null || pkg.isEmpty() ? "Open an app" : "Open " + appName(pkg);
+        }
+        return "live".equals(a) ? "Gemini Live" : "none".equals(a) ? "Nothing" : "A quick question";
     }
 
     private boolean notificationsAllowed() {
@@ -290,7 +315,9 @@ public class MainActivity extends Activity {
     }
 
     private static String graceLabel(int seconds) {
-        return seconds >= 120 ? "2 minutes" : seconds + " seconds";
+        if (seconds <= 0) return "no time";
+        if (seconds % 60 == 0) return (seconds / 60) + (seconds == 60 ? " minute" : " minutes");
+        return seconds + " seconds";
     }
 
     /**
@@ -812,8 +839,8 @@ public class MainActivity extends Activity {
             boolean tapped = lastTapAt() > tryStart;
             if (tapped) {
                 tryTitle.setText("It works!");
-                trySub.setText(isLive() ? "Gemini Live opens when you tap. Double-tap your glasses to end it."
-                        : "Gemini opens when you tap. Ask your question.");
+                trySub.setText("Your tap action ran: " + actLabel("actSingle", "assist")
+                        + ". Every tap is configurable in Settings.");
                 tryStatus.setText("Tap received");
                 tryStatus.setTextColor(good);
                 tryStatus.setBackground(round(goodSoft, 100, 0, 0));
@@ -998,6 +1025,10 @@ public class MainActivity extends Activity {
         gest2Icon = (ImageView) ((FrameLayout) g2.getChildAt(0)).getChildAt(0);
         gest2Title = (TextView) ((LinearLayout) g2.getChildAt(1)).getChildAt(0);
         gest2Text = (TextView) ((LinearLayout) g2.getChildAt(1)).getChildAt(1);
+        LinearLayout g3 = gestureRow(how);
+        gest3Icon = (ImageView) ((FrameLayout) g3.getChildAt(0)).getChildAt(0);
+        gest3Title = (TextView) ((LinearLayout) g3.getChildAt(1)).getChildAt(0);
+        gest3Text = (TextView) ((LinearLayout) g3.getChildAt(1)).getChildAt(1);
         View gap = new View(this);
         how.addView(gap, new LinearLayout.LayoutParams(MATCH, dp(16)));
         divider(how, 0);
@@ -1090,7 +1121,7 @@ public class MainActivity extends Activity {
             kind = 3;
             pillText = "Live";
             title = "Gemini Live is on";
-            sub = "Just talk. Double-tap your glasses when you're done.";
+            sub = "Just talk. Say \u201cexit\u201d when you're done.";
         } else if ("starting".equals(phase)) {
             kind = 3;
             pillText = "Live";
@@ -1117,7 +1148,9 @@ public class MainActivity extends Activity {
             kind = 2;
             pillText = "Ready";
             title = "Ready";
-            sub = live ? "Tap your glasses to talk to Gemini Live." : "Tap your glasses to ask Gemini a question.";
+            sub = "Tap: " + actLabel("actSingle", "assist")
+                    + " \u00b7 Double-tap: " + actLabel("actDouble", "live")
+                    + " \u00b7 Triple-tap: " + actLabel("actTriple", "none") + ".";
         }
         styleHero(kind);
         heroPill.setText(pillText);
@@ -1217,19 +1250,24 @@ public class MainActivity extends Activity {
             }
         }
 
-        // how to use
+        // how to use: reflects the configured tap actions and sounds
         gest1Icon.setImageResource(R.drawable.ic_tap1);
         gest1Title.setText("Tap once");
-        gest1Text.setText(live ? "Start Gemini Live. Just speak naturally." : "Ask Gemini a question.");
-        gest2Icon.setImageResource(live ? R.drawable.ic_tap2 : R.drawable.ic_tap1);
-        gest2Title.setText(live ? "Double-tap" : "Tap again");
-        gest2Text.setText(live ? "End the conversation." : "Ask a follow-up while Gemini is still open.");
+        gest1Text.setText(actDesc("actSingle", "assist", "sndSingle", "wordSingle"));
+        gest2Icon.setImageResource(R.drawable.ic_tap2);
+        gest2Title.setText("Double-tap");
+        gest2Text.setText(actDesc("actDouble", "live", "sndDouble", "wordDouble"));
+        gest3Icon.setImageResource(R.drawable.ic_tap2);
+        gest3Title.setText("Triple-tap");
+        gest3Text.setText(actDesc("actTriple", "none", "sndTriple", "wordTriple"));
         boolean unlock = "unlock".equals(prefs.getString("locked", "assist"));
         lockLine.setText(!live ? "Works from the lock screen too."
                 : lock == 0 || lock == 1 ? "Starts Live from the lock screen, no unlocking needed."
                 : unlock ? "When your phone is locked, it asks you to unlock first, then Live starts."
                 : "When your phone is locked, Gemini answers one question. Unlock for a conversation.");
-        mediaLine.setText("While music plays or during a call, taps control those as usual.");
+        mediaLine.setText("While music plays or during a call, taps control those as usual. "
+                + "After you pause music, taps keep controlling it for " + graceLabel(grace)
+                + ". Change every tap, its app and its sound in Settings.");
     }
 
     private void styleHero(int kind) {
@@ -1295,7 +1333,17 @@ public class MainActivity extends Activity {
 
         sectionHead(col, "Tap behavior");
         LinearLayout c1 = card(col, 0);
-        actRow = new Row(c1, "A tap starts", v -> pickAct());
+        actRow = new Row(c1, "A single tap starts", v -> pickAct("actSingle", "assist", "A single tap starts"));
+        divider(c1, 20);
+        actDoubleRow = new Row(c1, "A double tap starts", v -> pickAct("actDouble", "live", "A double tap starts"));
+        divider(c1, 20);
+        actTripleRow = new Row(c1, "A triple tap starts", v -> pickAct("actTriple", "none", "A triple tap starts"));
+        divider(c1, 20);
+        sndRow = new Row(c1, "Single tap sound", v -> pickSound("sndSingle", "wordSingle", "Single tap sound"));
+        divider(c1, 20);
+        sndDoubleRow = new Row(c1, "Double tap sound", v -> pickSound("sndDouble", "wordDouble", "Double tap sound"));
+        divider(c1, 20);
+        sndTripleRow = new Row(c1, "Triple tap sound", v -> pickSound("sndTriple", "wordTriple", "Triple tap sound"));
         divider(c1, 20);
         afterDivider = c1.getChildAt(c1.getChildCount() - 1);
         afterRow = new Row(c1, "When you end Live", v -> pickAfter());
@@ -1392,7 +1440,12 @@ public class MainActivity extends Activity {
     private void refreshSettings() {
         boolean live = isLive();
         int grace = prefs.getInt("musicGrace", 30);
-        actRow.value.setText(live ? "Gemini Live" : "A quick question");
+        actRow.value.setText(actLabel("actSingle", "assist"));
+        actDoubleRow.value.setText(actLabel("actDouble", "live"));
+        actTripleRow.value.setText(actLabel("actTriple", "none"));
+        sndRow.value.setText(soundLabel("sndSingle", "wordSingle"));
+        sndDoubleRow.value.setText(soundLabel("sndDouble", "wordDouble"));
+        sndTripleRow.value.setText(soundLabel("sndTriple", "wordTriple"));
         afterRow.row.setVisibility(live ? View.VISIBLE : View.GONE);
         afterDivider.setVisibility(live ? View.VISIBLE : View.GONE);
         afterRow.value.setText("home".equals(prefs.getString("afterLive", "home")) ? "Go to the home screen"
@@ -1433,14 +1486,153 @@ public class MainActivity extends Activity {
 
     // ---- pickers --------------------------------------------------------------------------------
 
-    private void pickAct() {
-        picker("A tap starts", null, new String[][] {
-            {"Gemini Live", "Recommended", "A back-and-forth conversation. Double-tap to end it."},
+    private void pickAct(String key, String def, String title) {
+        String cur = prefs.getString(key, def);
+        picker(title, null, new String[][] {
             {"A quick question", null, "Gemini answers one question, then closes."},
-        }, isLive() ? 0 : 1, i -> {
-            prefs.edit().putString("act", i == 0 ? "live" : "assist").apply();
-            if (i == 0 && LiveWidget.boundId(this) == 0) setUpLive();
+            {"Gemini Live", null, "A back-and-forth conversation. Say \u201cexit\u201d to leave it."},
+            {"Open an app", null, "Choose an installed app to launch."},
+            {"Nothing", null, "This tap does nothing."},
+        }, "live".equals(cur) ? 1 : "app".equals(cur) ? 2 : "none".equals(cur) ? 3 : 0, i -> {
+            if (i == 2) {
+                pickApp(key);
+                return;
+            }
+            prefs.edit().putString(key, i == 1 ? "live" : i == 3 ? "none" : "assist").apply();
+            if (i == 1 && LiveWidget.boundId(this) == 0) setUpLive();
         });
+    }
+
+    private String appName(String pkg) {
+        try {
+            return getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    private void pickApp(String actKey) {
+        String appKey = actKey.replace("act", "app");
+        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<android.content.pm.ResolveInfo> apps =
+                getPackageManager().queryIntentActivities(main, 0);
+        java.util.Map<String, String> byPkg = new java.util.TreeMap<>();
+        for (android.content.pm.ResolveInfo ri : apps) {
+            byPkg.put(ri.activityInfo.packageName,
+                    ri.loadLabel(getPackageManager()).toString());
+        }
+        java.util.List<String> pkgs = new java.util.ArrayList<>(byPkg.keySet());
+        pkgs.sort((a, b) -> byPkg.get(a).compareToIgnoreCase(byPkg.get(b)));
+        String cur = prefs.getString(appKey, "");
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout c = vertical();
+        c.setPadding(dp(20), dp(22), dp(20), dp(12));
+        c.setBackground(round(surface, 28, 0, 0));
+        c.addView(tv("Open which app?", 20, ink, true));
+        EditText search = new EditText(this);
+        search.setHint("Search apps\u2026");
+        search.setTextColor(ink);
+        search.setHintTextColor(ink2);
+        search.setSingleLine(true);
+        c.addView(search);
+        LinearLayout list = vertical();
+        c.addView(list);
+        Runnable fill = () -> {
+            list.removeAllViews();
+            String q = search.getText().toString().trim().toLowerCase();
+            int shown = 0;
+            for (String pkg : pkgs) {
+                String name = byPkg.get(pkg);
+                if (!q.isEmpty() && !name.toLowerCase().contains(q)
+                        && !pkg.toLowerCase().contains(q)) continue;
+                if (++shown > 60) break;
+                Choice ch = new Choice(list, name, null, pkg, v -> {
+                    prefs.edit().putString(actKey, "app")
+                            .putString(appKey, pkg).apply();
+                    d.dismiss();
+                    refresh();
+                });
+                ch.set(pkg.equals(cur));
+            }
+            if (shown == 0) list.addView(tv("No apps match.", 14, ink2, false));
+        };
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int cc, int dd) {}
+            public void onTextChanged(CharSequence a, int b, int cc, int dd) { fill.run(); }
+            public void afterTextChanged(android.text.Editable a) {}
+        });
+        fill.run();
+        ScrollView sc = new ScrollView(this);
+        sc.addView(c);
+        d.setContentView(sc);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setLayout(getResources().getDisplayMetrics().widthPixels - dp(32),
+                    getResources().getDisplayMetrics().heightPixels - dp(120));
+        }
+        d.show();
+    }
+
+    private String soundLabel(String sndKey, String wordKey) {
+        String snd = prefs.getString(sndKey, "none");
+        if ("beep".equals(snd)) return "Beep";
+        if ("beep2".equals(snd)) return "Double beep";
+        if ("word".equals(snd)) {
+            String w = prefs.getString(wordKey, "");
+            return w == null || w.isEmpty() ? "Spoken word" : "Says \u201c" + w + "\u201d";
+        }
+        return "No sound";
+    }
+
+    private void pickSound(String sndKey, String wordKey, String title) {
+        String cur = prefs.getString(sndKey, "none");
+        picker(title, null, new String[][] {
+            {"No sound", null, null},
+            {"Beep", null, "One short beep."},
+            {"Double beep", null, "Two short beeps."},
+            {"Spoken word", null, "Type a word and the phone says it."},
+        }, "beep".equals(cur) ? 1 : "beep2".equals(cur) ? 2 : "word".equals(cur) ? 3 : 0, i -> {
+            if (i == 3) {
+                pickWord(sndKey, wordKey, title);
+                return;
+            }
+            prefs.edit().putString(sndKey, i == 1 ? "beep" : i == 2 ? "beep2" : "none").apply();
+        });
+    }
+
+    private void pickWord(String sndKey, String wordKey, String title) {
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout c = vertical();
+        c.setPadding(dp(20), dp(22), dp(20), dp(12));
+        c.setBackground(round(surface, 28, 0, 0));
+        c.addView(tv(title, 20, ink, true));
+        EditText input = new EditText(this);
+        input.setHint("Word to say, e.g. Live");
+        input.setText(prefs.getString(wordKey, ""));
+        input.setTextColor(ink);
+        input.setHintTextColor(ink2);
+        c.addView(input);
+        TextView save = tv("Save", 15, accent, true);
+        save.setGravity(Gravity.CENTER);
+        save.setMinHeight(dp(48));
+        save.setOnClickListener(v -> {
+            prefs.edit().putString(sndKey, "word")
+                    .putString(wordKey, input.getText().toString().trim()).apply();
+            d.dismiss();
+            refresh();
+        });
+        c.addView(save);
+        d.setContentView(c);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setLayout(getResources().getDisplayMetrics().widthPixels - dp(32), WRAP);
+        }
+        d.show();
     }
 
     private void pickAfter() {
@@ -1454,10 +1646,60 @@ public class MainActivity extends Activity {
 
     private void pickGrace() {
         int g = prefs.getInt("musicGrace", 30);
+        int[] values = {0, 5, 10, 15, 30, 60, 120, 300};
+        String[][] options = new String[values.length + 1][];
+        int selected = values.length;
+        for (int i = 0; i < values.length; i++) {
+            options[i] = new String[]{values[i] == 0 ? "None" : graceLabel(values[i]),
+                    values[i] == 30 ? "Recommended" : null, null};
+            if (values[i] == g) selected = i;
+        }
+        options[values.length] = new String[]{"Custom\u2026", null,
+                "Type any number of seconds."};
         picker("After you pause music", "For a while after you pause, taps still play and pause the music. After that, taps go back to Gemini.",
-                new String[][] {{"5 seconds", null, null}, {"30 seconds", "Recommended", null}, {"2 minutes", null, null}},
-                g == 5 ? 0 : g == 120 ? 2 : 1,
-                i -> prefs.edit().putInt("musicGrace", i == 0 ? 5 : i == 2 ? 120 : 30).apply());
+                options, selected, i -> {
+                    if (i == values.length) {
+                        pickGraceCustom();
+                    } else {
+                        prefs.edit().putInt("musicGrace", values[i]).apply();
+                    }
+                });
+    }
+
+    private void pickGraceCustom() {
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout c = vertical();
+        c.setPadding(dp(20), dp(22), dp(20), dp(12));
+        c.setBackground(round(surface, 28, 0, 0));
+        c.addView(tv("After you pause music", 20, ink, true));
+        EditText input = new EditText(this);
+        input.setHint("Seconds, e.g. 45");
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(prefs.getInt("musicGrace", 30)));
+        input.setTextColor(ink);
+        input.setHintTextColor(ink2);
+        c.addView(input);
+        TextView save = tv("Save", 15, accent, true);
+        save.setGravity(Gravity.CENTER);
+        save.setMinHeight(dp(48));
+        save.setOnClickListener(v -> {
+            try {
+                int secs = Integer.parseInt(input.getText().toString().trim());
+                prefs.edit().putInt("musicGrace", Math.max(0, secs)).apply();
+            } catch (NumberFormatException ignored) {
+            }
+            d.dismiss();
+            refresh();
+        });
+        c.addView(save);
+        d.setContentView(c);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setLayout(getResources().getDisplayMetrics().widthPixels - dp(32), WRAP);
+        }
+        d.show();
     }
 
     private void pickLocked() {

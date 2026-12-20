@@ -101,6 +101,7 @@ public class TapService extends Service {
     private boolean assistantOpen; // AssistActivity is waiting under Gemini
     private boolean liveLaunch;    // the last launch was Gemini Live (it holds the audio until it ends)
     private boolean liveActive;    // Live was started and we have not re-armed since
+    private boolean unlockedDuringLive; // user unlocked the phone after Live started (may be in another app)
     private boolean callOnGlasses; // the phone's call audio (Live runs as a call) is on the glasses
     private long hangupAt;         // when the glasses' double-tap hang-up was seen
     private int liveRetries;       // times the audio was taken again because Live came back after a hang-up
@@ -234,7 +235,7 @@ public class TapService extends Service {
             int delay = intent.getIntExtra("delay", 10);
             if (delay > 0) Events.add("Launch test: Gemini opens in " + delay + " s. Go to the home screen or lock the phone now.");
             h.postDelayed(() -> {
-                launchGemini(delay + "-second test");
+                launchGemini(delay + "-second test", prefs().getString("actSingle", "assist"));
                 h.postDelayed(() -> {
                     if (!prefs().getBoolean("on", false)) stopSelf();
                 }, 1500);
@@ -363,6 +364,7 @@ public class TapService extends Service {
             return;
         }
         denials = 0;
+        session.setCallback(callback, h);
         setState(mode == 4 ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
         session.setActive(true);
         boolean played = startPlayer();
@@ -699,7 +701,7 @@ public class TapService extends Service {
                     : st == AudioManager.SCO_AUDIO_STATE_DISCONNECTED ? "dropped" : "state " + st));
             boolean wasUp = was == AudioManager.SCO_AUDIO_STATE_CONNECTED || prev == AudioManager.SCO_AUDIO_STATE_CONNECTED;
             if (st == AudioManager.SCO_AUDIO_STATE_DISCONNECTED && wasUp && liveMode != -1
-                    && am.getMode() == liveMode && !liveElsewhere) {
+                    && (am.getMode() == liveMode || am.getMode() == AudioManager.MODE_NORMAL) && !liveElsewhere) {
                 endLive("the glasses' call link dropped"); // finishLive checks it wasn't moved on purpose
             }
         }
@@ -726,7 +728,7 @@ public class TapService extends Service {
 
     /** How long taps stay with a paused song or video before they go back to Gemini (setting, in seconds). */
     private long musicGraceMs() {
-        return Math.max(QUIET_MS, prefs().getInt("musicGrace", 30) * 1000L);
+        return Math.max(1000L, prefs().getInt("musicGrace", 30) * 1000L);
     }
 
     private static boolean liveModeCandidate(int mode) {
@@ -958,6 +960,7 @@ public class TapService extends Service {
                 screenOffAt = 0;
             } else if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
                 unlockedSincePin = true;
+                if (liveActive) unlockedDuringLive = true;
             }
         }
     };
@@ -1022,6 +1025,13 @@ public class TapService extends Service {
                     case KeyEvent.KEYCODE_HEADSETHOOK:
                         onTap(KeyEvent.keyCodeToString(e.getKeyCode()));
                         break;
+                    case KeyEvent.KEYCODE_MEDIA_NEXT:
+                    case KeyEvent.KEYCODE_MEDIA_STOP:
+                        onDoubleTap(KeyEvent.keyCodeToString(e.getKeyCode()));
+                        break;
+                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                        onTripleTap(KeyEvent.keyCodeToString(e.getKeyCode()));
+                        break;
                     default:
                         break;
                 }
@@ -1041,21 +1051,25 @@ public class TapService extends Service {
 
         @Override
         public void onStop() {
-            Events.add("Stop command (ignored)");
+            onDoubleTap("stop command");
         }
 
         @Override
         public void onSkipToNext() {
-            Events.add("Next-track command (ignored)");
+            onDoubleTap("next-track command");
         }
 
         @Override
         public void onSkipToPrevious() {
-            Events.add("Previous-track command (ignored)");
+            onTripleTap("previous-track command");
         }
     };
 
     private void onTap(String how) {
+        if (System.currentTimeMillis() < suppressTapUntil) {
+            Events.add("Tap (" + how + ") ignored: our own autoplay PLAY echo");
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now < ignoreTapsUntil) {
             Events.add("Tap ignored: the glasses only just connected (" + how + ")");
@@ -1091,11 +1105,161 @@ public class TapService extends Service {
         lastTapAt = System.currentTimeMillis(); // a tap that does something
         prefs().edit().putLong("lastTapAt", lastTapAt).apply();
         Events.ping();
-        if (launch) {
-            launchGemini("glasses tap");
+        runAction("actSingle", "assist", "appSingle", "sndSingle", "wordSingle", "glasses tap");
+    }
+
+    /** Run the configured action for a tap: quick question, Live, an app, or nothing. */
+    private void runAction(String actKey, String def, String appKey,
+                           String sndKey, String wordKey, String why) {
+        String act = prefs().getString(actKey, def);
+        feedback(sndKey, wordKey);
+        if ("none".equals(act)) {
+            Events.add("Tap action is set to nothing (" + why + ")");
+        } else if ("app".equals(act)) {
+            openApp(prefs().getString(appKey, ""));
+        } else if (launch) {
+            launchGemini(why, act);
         } else {
             Events.add("Open-Gemini is off (test mode), so nothing opens");
         }
+    }
+
+    private void openApp(String pkg) {
+        if (pkg == null || pkg.isEmpty()) {
+            Events.add("No app chosen for this tap yet (Settings)");
+            return;
+        }
+        Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) {
+            Events.add("Chosen app not found or not launchable: " + pkg);
+            return;
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            Events.add("Opening app " + pkg);
+            if (isMusicApp(pkg)) autoplay(pkg);
+        } catch (RuntimeException e) {
+            Events.add("Could not open app " + pkg + ": " + e);
+        }
+    }
+
+    private static boolean isMusicApp(String pkg) {
+        // Includes ReVanced YouTube Music: app.revanced.android.apps.youtube.music
+        return pkg.contains("youtube.music")
+                || pkg.contains("spotify")
+                || pkg.contains("amazon.mp3")
+                || pkg.endsWith(".music");
+    }
+
+    private long suppressTapUntil;
+
+    /** After opening a music app, send PLAY so it resumes what was playing. */
+    private void autoplay(String pkg) {
+        // Step aside first: while our session is active, dispatched media keys
+        // route to us instead of the music app, so PLAY never reached it.
+        stopPlayer();
+        setState(PlaybackState.STATE_STOPPED);
+        session.setActive(false);
+        session.setCallback(null); // so dispatched PLAY is not routed back to us
+        if (focusRequest != null) am.abandonAudioFocusRequest(focusRequest);
+        armed = false;
+        yielded = true;
+        Events.add("Stepped aside so PLAY reaches " + pkg);
+        h.postDelayed(() -> {
+            if (otherMediaPlaying()) return;
+            suppressTapUntil = System.currentTimeMillis() + 4000;
+            long now = android.os.SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now,
+                    KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now,
+                    KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+            Events.add("Autoplay: dispatched PLAY for " + pkg);
+        }, 1500);
+        h.postDelayed(() -> {
+            if (otherMediaPlaying()) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            Intent mb = new Intent(Intent.ACTION_MEDIA_BUTTON);
+            mb.setPackage(pkg);
+            mb.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(now, now,
+                    KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+            sendBroadcast(mb);
+            Intent mbUp = new Intent(Intent.ACTION_MEDIA_BUTTON);
+            mbUp.setPackage(pkg);
+            mbUp.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(now, now,
+                    KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+            sendBroadcast(mbUp);
+            Events.add("Autoplay: media-button broadcast to " + pkg);
+        }, 3000);
+        h.postDelayed(() -> wakeUp("after autoplay"), 7000);
+    }
+
+    private android.media.ToneGenerator tones;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+
+    /** Optional sound feedback per tap: beep, double beep, or a spoken word. */
+    private void feedback(String sndKey, String wordKey) {
+        String snd = prefs().getString(sndKey, "none");
+        if ("beep".equals(snd) || "beep2".equals(snd)) {
+            try {
+                if (tones == null) {
+                    tones = new android.media.ToneGenerator(
+                            AudioManager.STREAM_MUSIC, 80);
+                }
+                tones.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180);
+                if ("beep2".equals(snd)) {
+                    h.postDelayed(() -> tones.startTone(
+                            android.media.ToneGenerator.TONE_PROP_BEEP, 180), 280);
+                }
+            } catch (RuntimeException e) {
+                Events.add("Beep failed: " + e);
+            }
+        } else if ("word".equals(snd)) {
+            String word = prefs().getString(wordKey, "");
+            if (word == null || word.trim().isEmpty()) return;
+            if (tts == null) {
+                tts = new android.speech.tts.TextToSpeech(this, status -> {
+                    ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS;
+                    if (ttsReady) {
+                        tts.setLanguage(java.util.Locale.getDefault());
+                        tts.speak(word, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tap");
+                    }
+                });
+            } else if (ttsReady) {
+                tts.speak(word, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tap");
+            }
+        }
+    }
+
+    /** Idle double-tap on the glasses arrives as a media next/stop command. */
+    private void onDoubleTap(String how) {
+        if (liveActive || liveLaunch) {
+            Events.add("Double-tap (" + how + ") while Live is on or starting; ignored");
+            return;
+        }
+        Events.add("DOUBLE TAP RECEIVED (" + how + ") -> "
+                + prefs().getString("actDouble", "live"));
+        lastTapAt = System.currentTimeMillis();
+        prefs().edit().putLong("lastTapAt", lastTapAt).apply();
+        Events.ping();
+        runAction("actDouble", "live", "appDouble", "sndDouble", "wordDouble",
+                "glasses double-tap");
+    }
+
+    /** Idle triple-tap arrives as a media previous command. */
+    private void onTripleTap(String how) {
+        if (liveActive || liveLaunch) {
+            Events.add("Triple-tap (" + how + ") while Live is on or starting; ignored");
+            return;
+        }
+        Events.add("TRIPLE TAP RECEIVED (" + how + ") -> "
+                + prefs().getString("actTriple", "none"));
+        lastTapAt = System.currentTimeMillis();
+        prefs().edit().putLong("lastTapAt", lastTapAt).apply();
+        Events.ping();
+        runAction("actTriple", "none", "appTriple", "sndTriple", "wordTriple",
+                "glasses triple-tap");
     }
 
     /**
@@ -1167,10 +1331,10 @@ public class TapService extends Service {
         if (!"home".equals(prefs().getString("afterLive", "home"))) return;
         if (am.getMode() != AudioManager.MODE_NORMAL) return; // Live (or a call) is still on
         KeyguardManager km = getSystemService(KeyguardManager.class);
-        if (screenLit() && (km == null || !km.isKeyguardLocked())) {
-            // Lit and unlocked: in a pocket (this phone reports the display "on" while the pocket guard keeps it
+        if (unlockedDuringLive && screenLit() && (km == null || !km.isKeyguardLocked())) {
+            // Unlocked while Live was running: in a pocket (display reports "on" while pocket guard keeps it
             // dark), or out and in use, where what's on screen may be an app they opened during Live. Ask the
-            // proximity sensor. Dark, or the lock screen showing, is still just Gemini behind it: go home.
+            // proximity sensor. Otherwise (started unlocked, screen dark, or lock screen showing), go home.
             long launch = launchedAt;
             whenCovered(covered -> {
                 if (launchedAt != launch || am.getMode() != AudioManager.MODE_NORMAL) return; // a new tap meanwhile
@@ -1245,7 +1409,7 @@ public class TapService extends Service {
         return d == null || d.getState() == Display.STATE_ON;
     }
 
-    private void launchGemini(String why) {
+    private void launchGemini(String why, String actWanted) {
         boolean overlay = Settings.canDrawOverlays(this);
         boolean screenOn = screenLit();
         if (!screenOn) noteLock(this, "tap"); // before waking: is the lock screen going to want the PIN?
@@ -1255,7 +1419,7 @@ public class TapService extends Service {
                     | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE, "GlassesTap:wake");
             wl.acquire(5000);
         }
-        String act = "live".equals(prefs().getString("act", DEFAULT_ACT)) ? "live" : "assist";
+        String act = "live".equals(actWanted) ? "live" : "assist";
         Events.add("Opening Gemini " + (act.equals("live") ? "Live" : "(quick question)") + " (" + why + "); screen "
                 + (screenOn ? "on" : "off, waking it") + (overlay ? "" : "; display over other apps NOT allowed"));
         h.removeCallbacks(rearmAfterTalk);
@@ -1268,8 +1432,9 @@ public class TapService extends Service {
         // Pocket guard: not yet. While the proximity sensor holds the screen dark, Android pauses every app screen
         // ("sleep"), and Gemini's launch screen then waits until the phone comes out of the pocket. So the screen
         // lights (dimmed) for the second or so Live needs to start, and the guard goes on once Live runs.
-        pocketWanted = liveLaunch && "glasses tap".equals(why);
+        pocketWanted = liveLaunch && why.startsWith("glasses");
         liveActive = false;
+        unlockedDuringLive = false;
         liveMode = -1;    // learned again for this Live
         sawMedia = false; // this is a Gemini launch, not paused music
         leaveAt = 0;
@@ -1278,7 +1443,8 @@ public class TapService extends Service {
         try {
             startActivity(new Intent(this, AssistActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-                    .putExtra("glasses", "glasses tap".equals(why)));
+                    .putExtra("glasses", why.startsWith("glasses"))
+                    .putExtra("act", act));
             assistantOpen = true;
         } catch (RuntimeException e) {
             Events.add("Assistant screen failed: " + e);

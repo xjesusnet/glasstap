@@ -6,12 +6,8 @@
 
 <p align="center">
   <b>Tap your Meta glasses. Talk to Gemini.</b><br>
-  A tiny, free, unofficial Android app that turns the tap on your Ray-Ban Meta glasses into a Gemini Live button.<br>
+  A tiny, free, unofficial Android app that turns the taps on your Meta glasses into buttons you choose: a quick Gemini question, Gemini Live, or any app.<br>
   The phone can stay in your pocket.
-</p>
-
-<p align="center">
-  <a href="https://github.com/hyperchat99999/glasstap/releases/latest"><img src="https://img.shields.io/badge/Download-APK-6750A4?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
 </p>
 
 <p align="center">
@@ -52,18 +48,15 @@ No accessibility service and no notification access are used.
 
 | | |
 |---|---|
-| 👆 **Tap once** | Gemini Live starts in your glasses' speakers and mic. Just talk. |
-| ✌️ **Double-tap** | The conversation ends, and a pocketed or locked phone goes back to its home screen. |
+| 👆 **Tap once** | By default, a quick Gemini question. Change it in Settings. |
+| ✌️ **Double-tap** | By default, a Gemini Live conversation. Say "exit" to leave it. |
+| 👆👆👆 **Triple-tap** | Nothing by default. Assign any installed app, for example your music app, and playback resumes when it opens. |
 | 🔒 **Phone locked or in a pocket?** | Live starts without unlocking if your glasses are a trusted device (see below). Otherwise Gemini answers a quick question or asks you to unlock. While the phone is covered, the screen stays off. |
 | 🎵 **Music or a call?** | Taps control them as usual. Gemini only answers when nothing else is playing. |
 | 🔋 **Battery** | It sleeps while your glasses are away and wakes when they connect. |
 
 <p align="center">
-  <img src="docs/images/screen-home.png" width="30%" alt="Home screen: Ready, tap your glasses to talk to Gemini Live">
-  &nbsp;
   <img src="docs/images/screen-setup.png" width="30%" alt="Setup: a few quick permissions">
-  &nbsp;
-  <img src="docs/images/screen-settings.png" width="30%" alt="Settings">
 </p>
 
 ## Why this exists
@@ -77,7 +70,7 @@ GlassTap fills that gap. One tap on the frame, and you're talking to Gemini.
 - **Ask anything while walking, cooking or carrying things**, without touching your phone.
 - **Have a real back-and-forth.** Gemini Live is a full conversation, so you can interrupt and ask follow-ups.
 - **Keep your phone in your pocket or bag.** While the phone is covered, the app uses the proximity sensor to keep the screen off, so nothing gets pressed by accident.
-- **Choose what a tap does:** a Gemini Live conversation or one quick question.
+- **Choose what each tap does:** single, double and triple tap can each start a quick Gemini question, a Gemini Live conversation, any installed app, or nothing, with an optional beep or spoken word so you know which tap landed.
 - **Choose what happens when you finish:** go back to the home screen, or keep the conversation on screen.
 - **Switch it on or off from Quick Settings** with its own tile.
 
@@ -86,31 +79,31 @@ GlassTap fills that gap. One tap on the frame, and you're talking to Gemini.
 ```mermaid
 flowchart LR
     A["👓 Tap on your glasses"] --> B["📱 GlassTap<br/>hears the tap"]
-    B --> C["✨ Gemini Live opens<br/>and listens through your glasses"]
-    C --> D["✌️ Double-tap"]
-    D --> E["🏠 Live ends, the phone goes home,<br/>ready for the next tap"]
+    B --> C["✨ The action you chose<br/>for that tap runs"]
+    C --> D["🎵 Music or a call starts"]
+    D --> E["⏸️ GlassTap steps aside,<br/>taps control playback"]
 ```
 
 In plain words:
 
 1. **A tap on your glasses is a "play" button.** When nothing is playing, GlassTap quietly holds that button, so a tap reaches it instead of a music app.
-2. **When the tap arrives, it opens Gemini Live** through Gemini's own widget, the same way you would start it yourself. Gemini then uses your glasses' speakers and microphone.
-3. **A double-tap on the glasses hangs up**, just like ending a phone call. The app notices, closes the conversation and gets ready for your next tap.
+2. **When a tap arrives, it runs the action you chose for it**: a quick Gemini question, Gemini Live (through Gemini's own widget, the same way you would start it yourself), any installed app, or nothing.
+3. **To leave Gemini Live, say "exit".** On some phones a double-tap hang-up does not close Live, so this fork does not rely on it.
 4. **When music plays or a call comes in, the app steps aside**, so your taps play and pause as normal.
 
 The app has **no internet permission and no microphone permission**. It never hears what you say; Gemini does, as it always would.
 
 ## Get started
 
-1. **Download the app file.** Open the [latest release](https://github.com/hyperchat99999/glasstap/releases/latest), scroll to **Assets** and tap `GlassTap-1.0.apk` (not the "Source code" files). Open it on your phone.
-   - Android will ask you to allow installs from your browser or file manager, and **Google Play Protect** may warn that the app isn't from the Play Store. Both are normal for apps installed outside the store. Only install the APK from this repository's Releases page.
+1. **Get the app file.** Every push is built by GitHub Actions: open this repository's **Actions** tab, pick the latest successful *Build APK* run and download the `GlassTap-debug` artifact, or build it yourself (see below). Open the APK on your phone.
+   - Android will ask you to allow installs from your browser or file manager, and **Google Play Protect** may warn that the app isn't from the Play Store. Both are normal for apps installed outside the store.
 2. **Open GlassTap** and go through the four setup items:
    - **Open Gemini from any screen** (Android calls it *Display over other apps*): lets the app open Gemini while you're in another app or on the lock screen. If the switch is greyed out as a "restricted setting", open **Settings → Apps → GlassTap**, tap **⋮** at the top right, choose **Allow restricted settings**, and try again.
    - **Connect to Gemini Live**: a one-time OK to use Gemini's own Live widget button.
    - **Keep working in the background** (recommended): stops your phone from putting the app to sleep.
    - **Show a small status notification** (recommended): helps Android keep the app running while your glasses are connected.
-3. **Connect your glasses** and **tap once**. Say hello to Gemini. 👋
-4. **Double-tap** when you're done.
+3. **Connect your glasses** and **tap once** to ask Gemini a quick question. 👋
+4. **Double-tap** for a Gemini Live conversation, and say **"exit"** to leave it. In **Settings** you can reassign every tap, including triple-tap.
 
 > [!TIP]
 > **Want Gemini Live without unlocking your phone?** Add your glasses as a trusted device in your phone's lock-screen settings (**Extend Unlock**, **Smart Lock** or similar). Gemini Live can't run on a locked phone, so this is what makes it work from your pocket. Keep in mind that it keeps your phone unlocked while your glasses are connected and nearby. If you'd rather not, choose **Settings → If your phone asks to unlock**: ask a quick question instead, or unlock first.
@@ -122,7 +115,7 @@ The app has **no internet permission and no microphone permission**. It never he
 <summary><b>How to check the app file and its permissions</b></summary>
 
 - **Permissions:** the app's [`AndroidManifest.xml`](AndroidManifest.xml) declares neither `INTERNET` nor `RECORD_AUDIO`. On your phone, **Settings → Apps → GlassTap → Permissions** shows no microphone access.
-- **File check:** each release lists the APK's SHA-256 checksum and its signing certificate. Compare them with `sha256sum GlassTap-1.0.apk`, or build the APK yourself (see below).
+- **File check:** build the APK yourself from this code (see below) if you want to be sure what you install matches the source.
 </details>
 
 ## What you need
@@ -133,21 +126,21 @@ The app has **no internet permission and no microphone permission**. It never he
 | **Gemini** | The Google Gemini app, signed in, with Gemini Live available in your region |
 | **Glasses** | **Meta smart glasses only**, such as Ray-Ban Meta. The app wakes up when glasses with "Meta" in their Bluetooth name connect. If you've renamed yours, switch **Settings → Works with** to **Any Bluetooth headset** |
 
-**Tested so far:** Ray-Ban Meta glasses with a vivo / iQOO phone on Android 17.
+**Tested so far:** the original on Ray-Ban Meta glasses with a vivo / iQOO phone on Android 17; this fork's configurable taps and music autoplay on Meta Adventurer glasses with an Honor Magic V5.
 
 Other phones and Android versions should work but haven't been checked yet.
 
 > [!NOTE]
 > **Updates can break it.** GlassTap starts Live through Gemini's own home-screen widget and listens for the tap your Meta glasses send. A future Gemini, Meta glasses or Android update could change either, and the app may stop working until a matching GlassTap update arrives here.
 
- If it works (or doesn't) on your setup, [tell us which phone and glasses](https://github.com/hyperchat99999/glasstap/issues) so this list can grow.
+ If it works (or doesn't) on your setup, open an issue in this repository saying which phone and glasses you use, so this list can grow.
 
 ## Questions
 
 <details>
 <summary><b>Do my glasses' other features still work?</b></summary>
 
-Yes. When nothing is playing (and once 30 seconds have passed since you paused music), a single tap starts Gemini and a double-tap ends the Live conversation. Your glasses' own voice assistant, camera and calls work as before, and so do music controls while something is playing.
+Yes. When nothing is playing (and once the music grace period you set has passed since you paused), taps run the actions you chose. Your glasses' own voice assistant, camera and calls work as before, and so do music controls while something is playing: while music plays, double-tap is "next track" and triple-tap is "previous track", as usual.
 </details>
 
 <details>
@@ -166,7 +159,7 @@ No. The app has no internet access and no microphone access. It can't send data 
 <summary><b>I tapped, but nothing happened.</b></summary>
 
 - Check that the app shows **Ready** and your glasses are connected.
-- Make sure no music or video was paused in the last 30 seconds: for a short while after you pause, taps go back to the music. You can change that in Settings.
+- Make sure no music or video was paused recently: for the grace period you set in Settings (30 seconds by default), taps still go back to the music.
 - Allow **background running** for the app (see the note under "Get started").
 - Try **Settings → Test without the glasses**, which opens Gemini after 10 seconds so you can lock your phone first.
 </details>
@@ -180,7 +173,7 @@ Like any other app: long-press its icon and choose **Uninstall**. That removes i
 <details>
 <summary><b>Why isn't it on the Play Store?</b></summary>
 
-It's a small, free community project. Installing the APK from the Releases page takes a minute, and you can build it yourself from this code if you prefer.
+It's a small, free community project. Installing the APK from the Actions artifact takes a minute, and you can build it yourself from this code if you prefer.
 </details>
 
 ## Build it yourself
@@ -200,7 +193,7 @@ To sign with your own release key, set `RELEASE_KEYSTORE`, `RELEASE_KEY_ALIAS` a
 
 | File | What it does |
 |---|---|
-| `TapService.java` | Holds the glasses' tap, opens Gemini, notices the double-tap, steps aside for music and calls |
+| `TapService.java` | Holds the glasses' taps, runs the action chosen for each, steps aside for music and calls, resumes music apps |
 | `AssistActivity.java` | Opens Gemini from any screen, including the lock screen |
 | `LiveWidget.java` | Presses Gemini's own "Live" widget button |
 | `MainActivity.java` | The app's three screens: setup, home and settings |
@@ -210,7 +203,7 @@ To sign with your own release key, set `RELEASE_KEYSTORE`, `RELEASE_KEY_ALIAS` a
 
 This is free for anyone to use, change and share. Ideas and fixes are very welcome:
 
-- 🐛 **Found a problem?** [Open an issue](https://github.com/hyperchat99999/glasstap/issues) and say which phone and glasses you use.
+- 🐛 **Found a problem?** Open an issue in this repository and say which phone and glasses you use.
 - 👓 **Using a different Meta glasses model or phone?** Tell us how it went, so the list of tested devices can grow.
 - 🛠️ **Want to add something?** Fork it and send a pull request.
 

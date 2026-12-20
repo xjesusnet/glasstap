@@ -11,8 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION_CODE=4
-VERSION_NAME=1.0
+VERSION_CODE=35
+VERSION_NAME=1.10
 OUT_APK=GlassTap.apk
 
 # ---- tools ----

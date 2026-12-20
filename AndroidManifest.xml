@@ -19,6 +19,11 @@
     <queries>
         <!-- Gemini app: its widget's Live button is the only way other apps can start Gemini Live. -->
         <package android:name="com.google.android.apps.bard" />
+        <!-- App picker: list and launch installed apps chosen for a tap. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

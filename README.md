@@ -25,6 +25,29 @@
 
 ---
 
+## This fork
+
+Based on [hyperchat99999/glasstap](https://github.com/hyperchat99999/glasstap)
+and the double-tap fix from
+[tilarso/glasstap](https://github.com/tilarso/glasstap/tree/fix/end-live-on-double-tap).
+It makes every glasses tap configurable, on any Android 13+ phone:
+
+- **Single, double and triple tap** can each start a quick Gemini question,
+  Gemini Live, any installed app (searchable picker), or nothing.
+  Defaults: single tap = quick question, double tap = Gemini Live,
+  triple tap = nothing.
+- **Per-tap sound feedback**: none, beep, double beep, or a spoken word.
+- **Music apps resume playback** when opened from a tap: if the chosen app
+  looks like a music app (YouTube Music and variants, Spotify, Amazon Music,
+  or a package ending in `.music`), GlassTap steps aside and sends PLAY so
+  what you had paused starts again.
+- **Music grace period** after pausing: None, 5-300 seconds, or custom,
+  before taps go back to Gemini.
+- The home screen always shows what each tap currently does.
+  To leave Gemini Live, say "exit".
+
+No accessibility service and no notification access are used.
+
 ## At a glance
 
 | | |

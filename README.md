@@ -5,7 +5,7 @@
 <h1 align="center">GlassTap</h1>
 
 <p align="center">
-  <b>Free your Meta glasses from Meta's defaults.</b><br>
+  <b>Free your Meta glasses from Meta's defaults. Your glasses, your apps.</b><br>
   Meta only lets the temple tap talk to Meta AI. GlassTap takes the tap back:
   tap for <b>Gemini</b> (quick question or Gemini Live), tap for your music
   (<b>YouTube Music</b>, <b>Spotify</b>, Amazon Music… playback resumes on open),
@@ -15,7 +15,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xjesusnet/glasstap/releases/latest/download/GlassTap.apk"><img src="https://img.shields.io/badge/Download-latest%20APK-6750A4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
+  <a href="https://github.com/xjesusnet/glasstap/releases/latest/download/GlassTap.apk"><img src="https://img.shields.io/badge/Download-latest%20APK-6750A4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a><br>
+  <a href="https://github.com/xjesusnet/glasstap/releases/latest">Latest release</a> ·
+  <a href="https://github.com/xjesusnet/glasstap/releases/latest/download/GlassTap.apk">GlassTap.apk</a>
 </p>
 
 <p align="center">
